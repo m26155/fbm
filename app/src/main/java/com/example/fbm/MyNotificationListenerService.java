@@ -135,8 +135,8 @@ public class MyNotificationListenerService extends NotificationListenerService {
                 @Override
                 public void onSuccess(String response) {
                     Log.d(TAG, "Successfully sent notification to RPi. Response: " + response);
-                    if (isScamResponse(response) || isLocalScamCheck(notificationTitle, notificationText)) {
-                        Log.w(TAG, "Scam detected! Showing alert notification.");
+                    if (isScamResponse(response)) {
+                        Log.w(TAG, "Scam detected by RPi response! Showing alert notification.");
                         showScamAlert(notificationTitle, notificationText);
                     }
                 }
@@ -144,10 +144,6 @@ public class MyNotificationListenerService extends NotificationListenerService {
                 @Override
                 public void onFailure(Exception e) {
                     Log.e(TAG, "Network request failed", e);
-                    if (isLocalScamCheck(notificationTitle, notificationText)) {
-                        Log.w(TAG, "Network failed, but local scam check flagged content! Showing alert notification.");
-                        showScamAlert(notificationTitle, notificationText);
-                    }
                     Intent intent = new Intent("com.example.fbm.NOTIFICATION_LISTENER_EXAMPLE");
                     String errorMsg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                     intent.putExtra("notification_event", "Error: " + errorMsg);
@@ -156,10 +152,6 @@ public class MyNotificationListenerService extends NotificationListenerService {
             });
         } else {
             Log.d(TAG, "RPi IP not configured, skipping send");
-            if (isLocalScamCheck(notificationTitle, notificationText)) {
-                Log.w(TAG, "RPi IP not configured, but local scam check flagged content! Showing alert notification.");
-                showScamAlert(notificationTitle, notificationText);
-            }
         }
 
         Intent intent = new Intent("com.example.fbm.NOTIFICATION_LISTENER_EXAMPLE");
@@ -174,20 +166,7 @@ public class MyNotificationListenerService extends NotificationListenerService {
                 || lower.contains("\"status\":\"danger\"") || lower.contains("\"status\":\"scam\"");
     }
 
-    private boolean isLocalScamCheck(String title, String text) {
-        String combined = ((title != null ? title : "") + " " + (text != null ? text : "")).toLowerCase();
-        String[] keywords = {
-                "パスワードの再設定", "アカウントの停止", "アカウントが凍結",
-                "不正ログイン", "本人確認のお願い", "利用制限", "カード利用停止",
-                "支払期限", "未払い", "料金未納", "緊急のお知らせ"
-        };
-        for (String kw : keywords) {
-            if (combined.contains(kw.toLowerCase())) {
-                return true;
-            }
-        }
-        return false;
-    }
+
 
     private void showScamAlert(String originalTitle, String originalText) {
         Intent openAppIntent = new Intent(this, MainActivity.class);
