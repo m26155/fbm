@@ -125,6 +125,9 @@ public class MyNotificationListenerService extends NotificationListenerService {
         String rpiIp = prefs.getString(KEY_RPI_IP, "").trim();
         String rpiPort = prefs.getString(KEY_RPI_PORT, "5000").trim();
 
+        final String notificationTitle = title;
+        final String notificationText = text;
+
         if (!rpiIp.isEmpty()) {
             checkNetworkStatus();
             String rpiUrl = "http://" + rpiIp + ":" + rpiPort + "/notify";
@@ -132,6 +135,10 @@ public class MyNotificationListenerService extends NotificationListenerService {
                 @Override
                 public void onSuccess(String response) {
                     Log.d(TAG, "Successfully sent notification to RPi. Response: " + response);
+                    if (isScamResponse(response)) {
+                        Log.w(TAG, "Scam detected by RPi response! Showing alert notification.");
+                        showScamAlert(notificationTitle, notificationText);
+                    }
                 }
 
                 @Override
@@ -152,15 +159,30 @@ public class MyNotificationListenerService extends NotificationListenerService {
         sendBroadcast(intent);
     }
 
+    private boolean isScamResponse(String response) {
+        if (response == null || response.isEmpty()) return false;
+        String lower = response.toLowerCase();
+        return lower.contains("danger") || lower.contains("scam") || lower.contains("\"is_scam\":true")
+                || lower.contains("\"status\":\"danger\"") || lower.contains("\"status\":\"scam\"");
+    }
+
+
+
     private void showScamAlert(String originalTitle, String originalText) {
+        Intent openAppIntent = new Intent(this, MainActivity.class);
+        openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        android.app.PendingIntent pendingIntent = android.app.PendingIntent.getActivity(
+                this, 0, openAppIntent, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MainActivity.SCAM_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_alert)
                 .setContentTitle("⚠️ フィッシング詐欺の疑い")
                 .setContentText("AIがこの通知を危険と判断しました: " + originalTitle)
                 .setStyle(new NotificationCompat.BigTextStyle()
-                        .bigText("AIがフィッシング詐欺の疑いを検出しました。\n\n元の内容:\n" + originalText))
+                        .bigText("AIがフィッシング詐欺の疑いを検出しました。\n\n件名/送信者: " + originalTitle + "\n内容:\n" + originalText))
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setContentIntent(pendingIntent)
                 .setAutoCancel(true);
 
         NotificationManagerCompat notificationManager = NotificationManagerCompat.from(this);
